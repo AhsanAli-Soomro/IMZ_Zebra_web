@@ -5,9 +5,10 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import InvoicePreviewModal from '../components/InvoicePreviewModal'
 import Navbar from '../components/Navbar'
+import { localDateString } from '../../lib/date'
 
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return localDateString()
 }
 
 function money(value) {

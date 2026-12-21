@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import Select from "react-select";
 import InvoicePreviewModal from './InvoicePreviewModal'
+import { localDateString } from '../../lib/date'
 
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return localDateString()
 }
 
 function money(value) {

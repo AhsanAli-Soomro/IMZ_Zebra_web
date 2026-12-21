@@ -10,6 +10,7 @@ export default function Inventory() {
   const [totalPages, setTotalPages] = useState(1)
   const [showLowStockOnly, setShowLowStockOnly] = useState(false)
   const [showExpiringSoonOnly, setShowExpiringSoonOnly] = useState(false)
+  const [summary, setSummary] = useState({ categorySummary: [], totalQuantity: 0, totalValue: 0 })
 
   useEffect(() => {
     const fetchStocks = async () => {
@@ -22,6 +23,7 @@ export default function Inventory() {
         if (json.success) {
           setStocks(json.data)
           setTotalPages(json.pagination?.totalPages || 1)
+          setSummary(json.summary || { categorySummary: [], totalQuantity: 0, totalValue: 0 })
         }
       } catch (err) {
         console.error('Error loading stock:', err)
@@ -59,6 +61,8 @@ export default function Inventory() {
 
   if (loading) return <p>Loading stock...</p>
 
+  const money = (value) => Number(value || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 })
+
   return (
     <div className="p-3 sm:p-5 lg:p-6 bg-white rounded-xl shadow-sm border">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
@@ -70,6 +74,32 @@ export default function Inventory() {
           + Add Stock
         </a>
       </div>
+
+      <section className="mb-6 grid gap-4 lg:grid-cols-[minmax(220px,.8fr)_minmax(0,2fr)]">
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-5">
+          <p className="text-sm font-semibold uppercase tracking-wide text-indigo-700">Total Inventory Value</p>
+          <p className="mt-2 text-3xl font-extrabold text-indigo-900">Rs {money(summary.totalValue)}</p>
+          <p className="mt-1 text-sm text-indigo-700">Purchase value of current stock</p>
+          <p className="mt-3 text-sm font-semibold text-gray-700">Total quantity: {money(summary.totalQuantity)}</p>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-gray-900">Category-wise Inventory Value</h2>
+            <span className="text-xs text-gray-500">Current stock × purchase price</span>
+          </div>
+          {summary.categorySummary.length ? (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {summary.categorySummary.map((item) => (
+                <div key={item.category} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                  <p className="truncate text-sm font-semibold text-gray-700" title={item.category}>{item.category}</p>
+                  <p className="mt-1 text-xl font-bold text-indigo-700">Rs {money(item.value)}</p>
+                  <p className="text-xs text-gray-500">Quantity: {money(item.quantity)}</p>
+                </div>
+              ))}
+            </div>
+          ) : <p className="py-5 text-sm text-gray-500">No inventory categories found.</p>}
+        </div>
+      </section>
 
       {/* Legend & Filters */}
       <div className="flex flex-wrap justify-between items-center gap-4 mb-4">

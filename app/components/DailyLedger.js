@@ -16,12 +16,35 @@ function money(value) {
 }
 
 function partyRows(rows) {
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.party_name || '-',
-    amount: Number(row.debit || 0) + Number(row.credit || 0),
-    note: row.description || row.notes || '',
-    entity: 'ledger',
+  const grouped = new Map()
+
+  rows.forEach((row) => {
+    const key = `${row.owner_type || 'party'}-${row.owner_id || row.party_name || 'unknown'}`
+    const amount = Number(row.debit || 0) + Number(row.credit || 0)
+    const current = grouped.get(key)
+
+    if (current) {
+      current.amount += amount
+      current.entryCount += 1
+      return
+    }
+
+    grouped.set(key, {
+      id: key,
+      name: row.party_name || '-',
+      amount,
+      entryCount: 1,
+      note: row.description || row.notes || '',
+      entity: 'ledger-summary',
+      editable: false,
+    })
+  })
+
+  return Array.from(grouped.values()).map((row) => ({
+    ...row,
+    note: row.entryCount > 1
+      ? `${row.entryCount} ledger entries combined`
+      : row.note,
   }))
 }
 
@@ -272,7 +295,7 @@ function SnapshotList({ title, rows, empty, tone, onEdit }) {
               </div>
               <div className="shrink-0 text-right">
                 <p className="font-bold text-gray-900">Rs {money(row.amount)}</p>
-                <button type="button" onClick={() => onEdit(row)} className="mt-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700 hover:bg-blue-100">Edit</button>
+                {row.editable !== false && <button type="button" onClick={() => onEdit(row)} className="mt-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700 hover:bg-blue-100">Edit</button>}
               </div>
             </div>
           </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { localDateString } from '../../lib/date'
 import InvoicePreviewModal from './InvoicePreviewModal'
 
 const money = (value) => Number(value || 0).toLocaleString()
@@ -199,7 +200,7 @@ export default function History() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount,
-          paymentDate: new Date().toISOString().slice(0, 10),
+          paymentDate: localDateString(),
           paymentMethod,
           notes: paymentNotes,
           createdBy: 1,

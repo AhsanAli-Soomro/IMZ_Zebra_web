@@ -1,5 +1,6 @@
 import db from '@/lib/db'
 import { NextResponse } from 'next/server'
+import { localDateString } from '@/lib/date.js'
 import {
   ensureSupplierLedgerAccount,
   recalculateAccountBalances,
@@ -17,7 +18,7 @@ function clean(value, fallback = '') {
 }
 
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return localDateString()
 }
 
 export async function POST(request, context) {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import db from '@/lib/db.js'
+import { localDateString } from '@/lib/date.js'
 
 function toNumber(value, fallback = 0) {
   const n = Number(value)
@@ -12,7 +13,7 @@ function clean(value, fallback = '') {
 }
 
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return localDateString()
 }
 
 export async function GET(request) {

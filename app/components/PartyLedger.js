@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import Select from 'react-select'
 import InvoicePreviewModal from './InvoicePreviewModal'
+import { localDateString } from '../../lib/date'
 
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return localDateString()
 }
 
 function money(value) {
@@ -706,7 +707,7 @@ export default function PartyLedger({ type, initialPartyId = '' }) {
                 type="button"
                 onClick={() => {
                   const now = new Date()
-                  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
+                  const firstDay = localDateString(new Date(now.getFullYear(), now.getMonth(), 1))
                   setFilters({ ...filters, from: firstDay, to: today() })
                 }}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition ${

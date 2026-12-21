@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { localDateString } from '../../lib/date'
 
 export default function SupplierLedgerAdjustmentForm({ supplierId, onSuccess }) {
   const [side, setSide] = useState('credit')
   const [amount, setAmount] = useState('')
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10))
+  const [entryDate, setEntryDate] = useState(localDateString())
   const [description, setDescription] = useState('')
   const [notes, setNotes] = useState('')
   const [loading, setLoading] = useState(false)

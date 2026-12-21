@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { localDateString } from '../../lib/date'
 
 function formatAmount(value) {
   return Number(value || 0).toLocaleString('en-PK')
@@ -11,7 +12,7 @@ export default function ReceivePaymentForm({ customerId, onSuccess }) {
   const [invoices, setInvoices] = useState([])
   const [invoiceId, setInvoiceId] = useState('')
   const [amount, setAmount] = useState('')
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10))
+  const [entryDate, setEntryDate] = useState(localDateString())
   const [paymentMethod, setPaymentMethod] = useState('cash')
   const [sourceOfPayment, setSourceOfPayment] = useState('Customer')
   const [notes, setNotes] = useState('')

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Select from 'react-select'
+import { localDateString } from '../../lib/date'
 
 const emptyRow = (partyType = 'customer') => ({
   partyId: '',
@@ -17,7 +18,7 @@ function money(value) {
 export default function BulkBalanceEntry({ type, onOpenLedger, onOpenKhata }) {
   const isCustomer = type === 'customer'
   const partyLabel = isCustomer ? 'Customer' : 'Supplier'
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => localDateString())
   const [parties, setParties] = useState([])
   const [rows, setRows] = useState(() => [emptyRow(type)])
   const [loading, setLoading] = useState(true)
@@ -202,6 +203,33 @@ export default function BulkBalanceEntry({ type, onOpenLedger, onOpenKhata }) {
     }
   }
 
+  const deleteCustomer = async (customer) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${customer?.name || 'this customer'}?`
+    )
+    if (!confirmed) return
+
+    setCustomerSaving(true)
+    setMessage('')
+    try {
+      const response = await fetch('/api/customers', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: customer.id }),
+      })
+      const json = await response.json()
+      if (!response.ok || !json.success) throw new Error(json.message || 'Customer could not be deleted.')
+      if (editingCustomer?.id === customer.id) setEditingCustomer(null)
+      await showCustomers(customerPage, customerSearch)
+      await loadParties()
+      setMessage('Customer successfully delete ho gaya.')
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setCustomerSaving(false)
+    }
+  }
+
   const saveSupplierEdit = async (event) => {
     event.preventDefault()
     if (!editingSupplier?.name?.trim()) return
@@ -217,6 +245,33 @@ export default function BulkBalanceEntry({ type, onOpenLedger, onOpenKhata }) {
       await showSuppliers(supplierPage, supplierSearch)
       await loadParties()
       setMessage('Supplier successfully update ho gaya.')
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setSupplierSaving(false)
+    }
+  }
+
+  const deleteSupplier = async (supplier) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${supplier?.name || 'this supplier'}?`
+    )
+    if (!confirmed) return
+
+    setSupplierSaving(true)
+    setMessage('')
+    try {
+      const response = await fetch('/api/suppliers', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: supplier.id }),
+      })
+      const json = await response.json()
+      if (!response.ok || !json.success) throw new Error(json.message || 'Supplier could not be deleted.')
+      if (editingSupplier?.id === supplier.id) setEditingSupplier(null)
+      await showSuppliers(supplierPage, supplierSearch)
+      await loadParties()
+      setMessage('Supplier successfully delete ho gaya.')
     } catch (error) {
       setMessage(error.message)
     } finally {
@@ -362,7 +417,7 @@ export default function BulkBalanceEntry({ type, onOpenLedger, onOpenKhata }) {
           <div className="overflow-x-auto rounded-xl border border-gray-200">
             <table className="w-full min-w-[850px] text-sm">
               <thead className="bg-gray-900 text-white"><tr><th className="px-4 py-3 text-left">Name</th><th className="px-4 py-3 text-left">Email</th><th className="px-4 py-3 text-left">Phone</th><th className="px-4 py-3 text-left">Address</th><th className="px-4 py-3 text-left">Previous Balance</th><th className="px-4 py-3 text-left">Status</th><th className="px-4 py-3 text-left">Action</th></tr></thead>
-              <tbody>{filteredCustomers.length ? filteredCustomers.map((customer, index) => <tr key={customer.id} className={`border-t ${index % 2 ? 'bg-gray-50' : 'bg-white'}`}><td className="px-4 py-3 font-semibold text-gray-900">{customer.name || '-'}</td><td className="px-4 py-3">{customer.email || '-'}</td><td className="px-4 py-3">{customer.phone || '-'}</td><td className="px-4 py-3">{customer.address || '-'}</td><td className="px-4 py-3 font-semibold">Rs. {money(partyMap.get(String(customer.id))?.balance)}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${String(customer.status).toLowerCase() === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{customer.status || '-'}</span></td><td className="px-4 py-3"><div className="flex items-center gap-2"><button type="button" onClick={() => setEditingCustomer({ ...customer })} className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-white hover:bg-amber-600">Edit</button>{onOpenKhata && <button type="button" onClick={() => onOpenKhata(customer.id)} className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">Ledger</button>}</div></td></tr>) : <tr><td colSpan="7" className="px-4 py-10 text-center text-gray-500">No customers found.</td></tr>}</tbody>
+              <tbody>{filteredCustomers.length ? filteredCustomers.map((customer, index) => <tr key={customer.id} className={`border-t ${index % 2 ? 'bg-gray-50' : 'bg-white'}`}><td className="px-4 py-3 font-semibold text-gray-900">{customer.name || '-'}</td><td className="px-4 py-3">{customer.email || '-'}</td><td className="px-4 py-3">{customer.phone || '-'}</td><td className="px-4 py-3">{customer.address || '-'}</td><td className="px-4 py-3 font-semibold">Rs. {money(partyMap.get(String(customer.id))?.balance)}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${String(customer.status).toLowerCase() === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{customer.status || '-'}</span></td><td className="px-4 py-3"><div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => setEditingCustomer({ ...customer })} className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-white hover:bg-amber-600">Edit</button><button type="button" onClick={() => deleteCustomer(customer)} disabled={customerSaving} className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-gray-400">Delete</button>{onOpenKhata && <button type="button" onClick={() => onOpenKhata(customer.id)} className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">Ledger</button>}</div></td></tr>) : <tr><td colSpan="7" className="px-4 py-10 text-center text-gray-500">No customers found.</td></tr>}</tbody>
             </table>
           </div>
           <Pagination page={customerPage} pages={customerPages} onChange={setCustomerPage} />
@@ -391,7 +446,7 @@ export default function BulkBalanceEntry({ type, onOpenLedger, onOpenKhata }) {
             <div><label className="mb-1 block text-sm font-semibold">Status</label><div className="flex gap-2"><select value={editingSupplier.status || 'Active'} onChange={(event) => setEditingSupplier({ ...editingSupplier, status: event.target.value })} className="min-w-0 flex-1 rounded-lg border border-gray-300 px-2 py-2.5"><option>Active</option><option>Inactive</option></select><button type="submit" disabled={supplierSaving} className="rounded-lg bg-indigo-600 px-3 py-2.5 font-semibold text-white disabled:bg-gray-400">{supplierSaving ? 'Saving...' : 'Save'}</button><button type="button" onClick={() => setEditingSupplier(null)} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-semibold">Cancel</button></div></div>
           </form>}
           {message && <p className={`mb-4 text-sm font-medium ${message.includes('successfully') ? 'text-green-700' : 'text-red-600'}`}>{message}</p>}
-          <div className="overflow-x-auto rounded-xl border border-gray-200"><table className="w-full min-w-[1050px] text-sm"><thead className="bg-gray-900 text-white"><tr><th className="px-4 py-3 text-left">Name</th><th className="px-4 py-3 text-left">Company</th><th className="px-4 py-3 text-left">Email</th><th className="px-4 py-3 text-left">Phone</th><th className="px-4 py-3 text-left">Address</th><th className="px-4 py-3 text-left">Previous Balance</th><th className="px-4 py-3 text-left">Status</th><th className="px-4 py-3 text-left">Action</th></tr></thead><tbody>{filteredSuppliers.length ? filteredSuppliers.map((supplier, index) => <tr key={supplier.id} className={`border-t ${index % 2 ? 'bg-gray-50' : 'bg-white'}`}><td className="px-4 py-3 font-semibold">{supplier.name || '-'}</td><td className="px-4 py-3">{supplier.company_name || '-'}</td><td className="px-4 py-3">{supplier.email || '-'}</td><td className="px-4 py-3">{supplier.phone || '-'}</td><td className="px-4 py-3">{supplier.address || '-'}</td><td className="px-4 py-3 font-semibold">Rs. {money(partyMap.get(String(supplier.id))?.balance)}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${String(supplier.status).toLowerCase() === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{supplier.status || '-'}</span></td><td className="px-4 py-3"><div className="flex items-center gap-2"><button type="button" onClick={() => setEditingSupplier({ ...supplier })} className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-white hover:bg-amber-600">Edit</button>{onOpenKhata && <button type="button" onClick={() => onOpenKhata(supplier.id)} className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">Ledger</button>}</div></td></tr>) : <tr><td colSpan="8" className="px-4 py-10 text-center text-gray-500">No suppliers found.</td></tr>}</tbody></table></div>
+          <div className="overflow-x-auto rounded-xl border border-gray-200"><table className="w-full min-w-[1050px] text-sm"><thead className="bg-gray-900 text-white"><tr><th className="px-4 py-3 text-left">Name</th><th className="px-4 py-3 text-left">Company</th><th className="px-4 py-3 text-left">Email</th><th className="px-4 py-3 text-left">Phone</th><th className="px-4 py-3 text-left">Address</th><th className="px-4 py-3 text-left">Previous Balance</th><th className="px-4 py-3 text-left">Status</th><th className="px-4 py-3 text-left">Action</th></tr></thead><tbody>{filteredSuppliers.length ? filteredSuppliers.map((supplier, index) => <tr key={supplier.id} className={`border-t ${index % 2 ? 'bg-gray-50' : 'bg-white'}`}><td className="px-4 py-3 font-semibold">{supplier.name || '-'}</td><td className="px-4 py-3">{supplier.company_name || '-'}</td><td className="px-4 py-3">{supplier.email || '-'}</td><td className="px-4 py-3">{supplier.phone || '-'}</td><td className="px-4 py-3">{supplier.address || '-'}</td><td className="px-4 py-3 font-semibold">Rs. {money(partyMap.get(String(supplier.id))?.balance)}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${String(supplier.status).toLowerCase() === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{supplier.status || '-'}</span></td><td className="px-4 py-3"><div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => setEditingSupplier({ ...supplier })} className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-white hover:bg-amber-600">Edit</button><button type="button" onClick={() => deleteSupplier(supplier)} disabled={supplierSaving} className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-gray-400">Delete</button>{onOpenKhata && <button type="button" onClick={() => onOpenKhata(supplier.id)} className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">Ledger</button>}</div></td></tr>) : <tr><td colSpan="8" className="px-4 py-10 text-center text-gray-500">No suppliers found.</td></tr>}</tbody></table></div>
           <Pagination page={supplierPage} pages={supplierPages} onChange={setSupplierPage} />
         </div>
       ) : <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">

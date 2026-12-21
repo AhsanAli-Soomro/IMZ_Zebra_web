@@ -1,6 +1,7 @@
 import db from '@/lib/db'
 import { saveImageFile } from '@/lib/saveImage'
 import { NextResponse } from 'next/server'
+import { localDateString } from '@/lib/date.js'
 
 function toNumber(value, fallback = 0) {
   const n = Number(value)
@@ -103,6 +104,20 @@ export async function GET(request) {
       ${pagingSql}
     `, params)
 
+    const summaryRows = await db.query(`
+      SELECT
+        COALESCE(NULLIF(TRIM(s.category), ''), 'Uncategorized') AS category,
+        SUM(COALESCE(NULLIF(s.qty, 0), s.quantity, 0)) AS quantity,
+        SUM(
+          COALESCE(NULLIF(s.qty, 0), s.quantity, 0) *
+          COALESCE(NULLIF(s.purchase_price, 0), NULLIF(s.purchase_rate, 0), 0)
+        ) AS value
+      FROM stocks s
+      ${whereSql}
+      GROUP BY COALESCE(NULLIF(TRIM(s.category), ''), 'Uncategorized')
+      ORDER BY value DESC, category ASC
+    `, params)
+
     const data = rows.map((row) => {
       const qty =
         Number(row.qty || 0) > 0
@@ -138,7 +153,21 @@ export async function GET(request) {
       const total = Number(countRows[0]?.total || 0)
       pagination = { page, limit, total, totalPages: Math.ceil(total / limit) }
     }
-    return NextResponse.json({ success: true, data, pagination })
+    const categorySummary = summaryRows.map((row) => ({
+      category: row.category,
+      quantity: Number(row.quantity || 0),
+      value: Number(row.value || 0),
+    }))
+    return NextResponse.json({
+      success: true,
+      data,
+      pagination,
+      summary: {
+        categorySummary,
+        totalQuantity: categorySummary.reduce((sum, row) => sum + row.quantity, 0),
+        totalValue: categorySummary.reduce((sum, row) => sum + row.value, 0),
+      },
+    })
   } catch (error) {
     return NextResponse.json(
       { success: false, message: error.message || 'Failed to load stocks' },
@@ -158,7 +187,7 @@ export async function POST(req) {
       `Product-${Date.now()}`
     const lotNo = clean(formData.get('lot_no') || formData.get('lot'))
     const quantity = toNumber(formData.get('quantity'), 0)
-    const entryDate = clean(formData.get('purchase_date'), new Date().toISOString().slice(0, 10))
+    const entryDate = clean(formData.get('purchase_date'), localDateString())
     const purchasePrice = toNumber(formData.get('purchase_price'), 0)
     const purchaseRate = toNumber(formData.get('purchase_rate'), 0)
     const sellingPrice = toNumber(formData.get('selling_price'), 0)
@@ -263,7 +292,7 @@ export async function PUT(req) {
       expire_date: clean(formData.get('expire_date')) || null,
       supplier_name: clean(formData.get('supplier_name')),
       store_id: toNumber(formData.get('store_id'), 0) || null,
-      purchase_date: clean(formData.get('purchase_date'), new Date().toISOString().slice(0, 10)),
+      purchase_date: clean(formData.get('purchase_date'), localDateString()),
       status: clean(formData.get('status'), 'Active'),
       image_path,
     }
