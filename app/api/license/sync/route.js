@@ -14,6 +14,7 @@ export async function POST(req) {
     let hostname = body?.hostname || body?.hostName
     let os_info = body?.os_info || body?.osInfo
     let activation_key = body?.activation_key || body?.activationKey
+    const app_version = body?.app_version || body?.appVersion || null
     const ping_only = Boolean(body?.ping_only)
 
     // CASE 1: Running in Cloud (Vercel / Cloudflare) - Pure serverless execution
@@ -42,6 +43,7 @@ export async function POST(req) {
             ? body.devices_data
             : JSON.stringify(body.devices_data)
           : null,
+        app_version,
         ping_only,
       })
 
@@ -203,6 +205,7 @@ export async function POST(req) {
             address: companyProfile.address || null,
             users_data: ping_only ? undefined : JSON.stringify(usersData),
             devices_data: ping_only ? undefined : JSON.stringify(devicesData),
+            app_version,
             ping_only,
           }),
         })
@@ -233,6 +236,7 @@ export async function POST(req) {
           address: companyProfile.address || null,
           users_data: JSON.stringify(usersData),
           devices_data: JSON.stringify(devicesData),
+          app_version,
           ping_only,
         })
       } catch (neonErr) {

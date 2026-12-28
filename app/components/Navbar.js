@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { getStoredUser } from '@/lib/storage'
 import SoftwareUpdateButton from './SoftwareUpdateButton'
+import { SupportReview } from './SupportQuery'
 
 export default function Navbar() {
   const router = useRouter()
@@ -93,6 +94,7 @@ export default function Navbar() {
           </span>
         )}
         <SoftwareUpdateButton />
+        {userType === 'Admin' && window.electronAPI?.reviewSupport && <SupportReview email={user?.email} />}
         {userType === 'Admin' && <button
           onClick={() => router.push(isDashboard ? '/billing' : '/dashboard')}
           className="text-sm text-black hover:text-indigo-600 transition cursor-pointer"

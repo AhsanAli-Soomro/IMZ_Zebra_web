@@ -1,9 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  reviewSupport: (data) => ipcRenderer.invoke('support:review', data),
   licenseCheck: () => ipcRenderer.invoke('license:check'),
   licenseCheckOnline: () => ipcRenderer.invoke('license:check-online'),
   getMachineInfo: () => ipcRenderer.invoke('license:get-machine-info'),
+  getAppVersion: () => ipcRenderer.invoke('app:get-version'),
   licenseActivate: (key) => ipcRenderer.invoke('license:activate', key),
   licenseClear: () => ipcRenderer.invoke('license:clear'),
   resetLicense: () => ipcRenderer.invoke('license:reset'),

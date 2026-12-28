@@ -77,6 +77,9 @@ export default function PartyLedger({ type, initialPartyId = '' }) {
   const [paymentAccount, setPaymentAccount] = useState('cash')
   const [paymentNotes, setPaymentNotes] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
+  const [editingEntry, setEditingEntry] = useState(null)
+  const [editingAmount, setEditingAmount] = useState('')
+  const [savingEntry, setSavingEntry] = useState(false)
 
   // Invoice Preview Modal State
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false)
@@ -211,6 +214,42 @@ export default function PartyLedger({ type, initialPartyId = '' }) {
   const selectedParty = parties.find((party) => String(party.id) === String(partyId))
   const summary = ledger?.summary || {}
   const currentBalance = Number(summary.balance || 0)
+
+  async function updateLedgerEntry(event) {
+    event.preventDefault()
+    const amount = Number(editingAmount)
+    if (!editingEntry || !Number.isFinite(amount) || amount < 0) return
+    setSavingEntry(true)
+    try {
+      const res = await fetch(`/api/ledger/entry/${editingEntry.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount }),
+      })
+      const json = await res.json()
+      if (!res.ok || !json.success) throw new Error(json.message || 'Entry could not be updated.')
+      setEditingEntry(null)
+      await loadLedger(partyId)
+      setMessage({ type: 'success', text: 'Ledger entry updated successfully.' })
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message })
+    } finally {
+      setSavingEntry(false)
+    }
+  }
+
+  async function deleteLedgerEntry(entry) {
+    if (!window.confirm('Are you sure you want to delete this ledger entry?')) return
+    try {
+      const res = await fetch(`/api/ledger/entry/${entry.id}`, { method: 'DELETE' })
+      const json = await res.json()
+      if (!res.ok || !json.success) throw new Error(json.message || 'Entry could not be deleted.')
+      await loadLedger(partyId)
+      setMessage({ type: 'success', text: 'Ledger entry deleted successfully.' })
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message })
+    }
+  }
 
   const filteredEntries = useMemo(() => {
     const query = filters.search.trim().toLowerCase()
@@ -971,7 +1010,18 @@ export default function PartyLedger({ type, initialPartyId = '' }) {
                             View Bill
                           </button>
                         ) : (
-                          <span className="text-xs text-gray-400">—</span>
+                          <div className="flex flex-col items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => { setEditingEntry(entry); setEditingAmount(String(entry.debit > 0 ? entry.debit : entry.credit)) }}
+                              className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-100"
+                            >Edit</button>
+                            <button
+                              type="button"
+                              onClick={() => deleteLedgerEntry(entry)}
+                              className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                            >Delete</button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -1162,6 +1212,21 @@ export default function PartyLedger({ type, initialPartyId = '' }) {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {editingEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form onSubmit={updateLedgerEntry} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 className="text-xl font-bold text-gray-900">Edit Ledger Entry</h2>
+            <p className="mt-1 text-sm text-gray-500">{editingEntry.description || entryLabel(editingEntry.entry_type)}</p>
+            <label className="mt-5 block text-sm font-bold text-gray-700">Amount</label>
+            <input type="number" min="0" step="0.01" autoFocus value={editingAmount} onChange={(event) => setEditingAmount(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5" />
+            <div className="mt-6 flex justify-end gap-3">
+              <button type="button" onClick={() => setEditingEntry(null)} disabled={savingEntry} className="rounded-lg border border-gray-300 px-4 py-2 font-semibold">Cancel</button>
+              <button type="submit" disabled={savingEntry} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-50">{savingEntry ? 'Saving...' : 'Save'}</button>
+            </div>
+          </form>
         </div>
       )}
 

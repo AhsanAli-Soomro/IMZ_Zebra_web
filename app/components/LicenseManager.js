@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
+import { SupportQuery } from './SupportQuery'
 import { ROLE_DEFINITIONS, getRoleMeta } from '@/lib/roles'
 
 export const CORE_SIDEBAR_TABS = [
@@ -38,6 +39,7 @@ export const ALL_SIDEBAR_TABS = [...CORE_SIDEBAR_TABS, ...ADVANCED_SIDEBAR_TABS]
 
 export default function LicenseManager() {
   const [licenses, setLicenses] = useState([])
+  const [supportClient, setSupportClient] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all') // 'all', 'pending', 'active', 'suspended', 'other'
@@ -1241,6 +1243,7 @@ export default function LicenseManager() {
                       <span>👥</span>
                       <span>View Users & Passwords Vault →</span>
                     </button>
+                    <button type="button" className="text-xs font-bold text-indigo-700" onClick={() => setSupportClient(item)}>Database query</button>
                   </div>
 
                   {/* Quadrant 4: Modules & Dedicated Gemini AI */}
@@ -1349,6 +1352,8 @@ export default function LicenseManager() {
 
                   const isMac = (item.os_info || '').toLowerCase().includes('darwin') || (item.os_info || '').toLowerCase().includes('mac')
                   const isWindows = (item.os_info || '').toLowerCase().includes('win')
+                  const lastOnline = item.last_online_at ? new Date(item.last_online_at).getTime() : 0
+                  const isOnline = lastOnline > 0 && Date.now() - lastOnline < 10 * 60 * 1000
 
                   return (
                     <tr
@@ -1361,6 +1366,9 @@ export default function LicenseManager() {
                       <td className="py-4 px-4 align-middle">
                         <div className="font-black text-gray-950 text-sm">
                           {item.company_name || item.customer_name || 'Unregistered Client'}
+                        </div>
+                        <div className={`mt-1 text-[10px] font-bold ${isOnline ? 'text-emerald-600' : 'text-gray-400'}`}>
+                          {isOnline ? '● Online' : '○ Offline'} · Version {item.app_version || 'Unknown'}
                         </div>
                         <div className="text-gray-500 text-[11px] flex items-center gap-1.5 mt-0.5">
                           <span>{isMac ? '🍏' : isWindows ? '🪟' : '💻'}</span>
@@ -1434,6 +1442,7 @@ export default function LicenseManager() {
                           <span>👥</span>
                           <span>{parsedUsers.length} / {item.max_users || 5} Users</span>
                         </button>
+                        <button type="button" className="block mt-2 font-bold text-indigo-700" onClick={() => setSupportClient(item)}>Database query</button>
                       </td>
 
                       {/* Modules & Dedicated AI Key */}
@@ -1504,6 +1513,7 @@ export default function LicenseManager() {
       )}
 
       {/* 1. Modal: Activate / Manage License & Limits */}
+      {supportClient && <SupportQuery client={supportClient} close={() => setSupportClient(null)} />}
       {isModalOpen && selectedLicense && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl p-6 space-y-4 border border-gray-100 max-h-[90vh] overflow-y-auto">

@@ -63,6 +63,7 @@ export default function Sidebar({ active, setActive, isOpen, onNavigate }) {
           ping_only: Boolean(options.ping_only),
           ...machineInfo,
         }
+        if (window.electronAPI?.getAppVersion) payload.app_version = await window.electronAPI.getAppVersion()
 
         const res = await fetch('/api/license/sync', {
           method: 'POST',
@@ -109,6 +110,7 @@ export default function Sidebar({ active, setActive, isOpen, onNavigate }) {
 
     // 1. Initial startup sync
     syncLicense({ ping_only: false })
+    const heartbeat = window.setInterval(() => syncLicense({ ping_only: true }), 5 * 60 * 1000)
 
     // 2. Auto-sync on internet reconnect with 1-hour cooldown
     const RECONNECT_COOLDOWN_MS = 60 * 60 * 1000 // 1 hour cooldown
@@ -135,6 +137,7 @@ export default function Sidebar({ active, setActive, isOpen, onNavigate }) {
     return () => {
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleOnline)
+      window.clearInterval(heartbeat)
       }
       clearInterval(syncInterval)
     }

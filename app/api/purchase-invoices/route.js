@@ -79,10 +79,12 @@ export async function POST(req) {
       const itemName = clean(item.itemName || item.item_name || item.productName || item.product_name)
       const qty = toNumber(item.qty || 1)
       const weight = toNumber(item.weight)
+      const weightAdjustment = toNumber(item.weightAdjustment || item.weight_adjustment)
+      const totalWeight = Math.max(0, qty * weight + weightAdjustment)
       const weightUnit = clean(item.weightUnit || item.weight_unit, 'kg')
       const price = toNumber(item.price || item.cost_price || item.purchase_price)
       const storeId = toNumber(item.storeId || item.store_id)
-      const amount = qty * weight * price
+      const amount = totalWeight * price
       const discount = toNumber(item.discount)
       const tax = toNumber(item.tax)
       const total = amount - discount + tax
@@ -100,6 +102,8 @@ export async function POST(req) {
         itemName,
         qty,
         weight,
+        weightAdjustment,
+        totalWeight,
         weightUnit,
         price,
         amount,
@@ -229,6 +233,8 @@ export async function POST(req) {
           qty,
           weight,
           weight_unit,
+          weight_adjustment,
+          total_weight,
           price,
           amount,
           discount,
@@ -237,7 +243,7 @@ export async function POST(req) {
           created_at,
           updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       `)
 
       const findStockById = sqlite.prepare(`
@@ -378,6 +384,8 @@ export async function POST(req) {
           item.qty,
           item.weight,
           item.weightUnit,
+          item.weightAdjustment,
+          item.totalWeight,
           item.price,
           item.amount,
           item.discount,

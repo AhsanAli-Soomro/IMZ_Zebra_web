@@ -25,6 +25,7 @@ export async function POST(req) {
       address,
       users_data,
       devices_data,
+      app_version,
     } = body || {}
 
     if (!machine_id || !mac_address) {
@@ -46,6 +47,7 @@ export async function POST(req) {
       address: address ? String(address).trim() : null,
       users_data: users_data ? (typeof users_data === 'string' ? users_data : JSON.stringify(users_data)) : null,
       devices_data: devices_data ? (typeof devices_data === 'string' ? devices_data : JSON.stringify(devices_data)) : null,
+      app_version: app_version || null,
     })
 
     if (!record) {

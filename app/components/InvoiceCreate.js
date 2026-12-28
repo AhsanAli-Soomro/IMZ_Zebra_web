@@ -16,9 +16,16 @@ function money(value) {
 function lineAmount(item) {
   const qty = Number(item.qty || 0)
   const weight = Number(item.weight || 0)
+  const weightAdjustment = Number(item.weightAdjustment || 0)
   const price = Number(item.price || 0)
 
-  return qty * (weight > 0 ? weight : 1) * price
+  return Math.max(0, qty * (weight > 0 ? weight : 1) + weightAdjustment) * price
+}
+
+function totalWeight(item) {
+  const qty = Number(item.qty || 0)
+  const weight = Number(item.weight || 0)
+  return Math.max(0, qty * (weight > 0 ? weight : 1) + Number(item.weightAdjustment || 0))
 }
 
 export default function InvoiceCreate({ selectedCustomerId = null }) {
@@ -53,6 +60,7 @@ export default function InvoiceCreate({ selectedCustomerId = null }) {
       itemName: '',
       qty: 1,
       weight: '',
+      weightAdjustment: 0,
       price: '',
       amount: '',
       discount: 0,
@@ -245,6 +253,7 @@ export default function InvoiceCreate({ selectedCustomerId = null }) {
             itemName: stock?.item_name || '',
             price: autoPrice > 0 ? autoPrice : '',
             weight: weight > 0 ? weight : '',
+            weightAdjustment: 0,
             weight_unit: weightUnit,
             amount: lineAmount({ ...item, weight, price: autoPrice }),
           }
@@ -341,6 +350,7 @@ export default function InvoiceCreate({ selectedCustomerId = null }) {
           const stock = stocks.find((s) => String(s.id) === String(item.stockId))
           const qty = Number(item.qty || 0)
           const weight = Number(item.weight || stock?.weight || 0)
+          const weightAdjustment = Number(item.weightAdjustment || 0)
           const price = Number(item.price || 0)
           const amount = lineAmount({ qty, weight, price })
           const name = stock?.item_name || item.itemName || ''
@@ -353,6 +363,8 @@ export default function InvoiceCreate({ selectedCustomerId = null }) {
             product_name: name,
             qty,
             weight,
+            weightAdjustment,
+            totalWeight: totalWeight({ qty, weight, weightAdjustment }),
             weightUnit: item.weight_unit || stock?.weight_unit || 'kg',
             weight_unit: item.weight_unit || stock?.weight_unit || 'kg',
             price,
@@ -458,6 +470,8 @@ export default function InvoiceCreate({ selectedCustomerId = null }) {
         itemName: item.item_name || item.product_name || '',
         qty: Number(item.qty || 1),
         weight: Number(item.weight || 0),
+        weightAdjustment: Number(item.weight_adjustment || item.weightAdjustment || 0),
+        totalWeight: Number(item.total_weight || 0),
         price: String(item.price || ''),
         amount: Number(item.amount || 0),
         discount: Number(item.discount || 0),
@@ -782,6 +796,14 @@ export default function InvoiceCreate({ selectedCustomerId = null }) {
                         onChange={(e) => updateItem(index, 'weight', e.target.value)}
                         className={fieldClass}
                       />
+                    </div>
+                    <div className="w-[130px]">
+                      <label className={labelClass}>Weight +/-</label>
+                      <input type="number" step="0.01" value={item.weightAdjustment || ''} placeholder="e.g. -50 or 50" onChange={(e) => updateItem(index, 'weightAdjustment', e.target.value)} className={fieldClass} />
+                    </div>
+                    <div className="w-[130px]">
+                      <label className={labelClass}>Total Weight</label>
+                      <input type="number" value={totalWeight(item)} readOnly className={`${fieldClass} bg-indigo-50 font-semibold`} />
                     </div>
                     <div className="w-[100px]">
                       <label className={labelClass}>Unit</label>

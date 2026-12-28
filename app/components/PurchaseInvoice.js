@@ -17,9 +17,14 @@ function money(value) {
 function lineAmount(item) {
   const qty = Number(item.qty || 0)
   const weight = Number(item.weight || 0)
+  const weightAdjustment = Number(item.weightAdjustment || 0)
   const price = Number(item.price || 0)
 
-  return qty * weight * price
+  return Math.max(0, qty * weight + weightAdjustment) * price
+}
+
+function totalWeight(item) {
+  return Math.max(0, Number(item.qty || 0) * Number(item.weight || 0) + Number(item.weightAdjustment || 0))
 }
 
 export default function PurchaseInvoice() {
@@ -55,6 +60,7 @@ export default function PurchaseInvoice() {
     qty: 1,
     weight: '',
     weight_unit: 'kg',
+    weightAdjustment: 0,
     price: '',
     amount: '',
     discount: 0,
@@ -155,7 +161,7 @@ export default function PurchaseInvoice() {
 
         const updated = { ...item, [key]: value }
 
-        if (key === 'qty' || key === 'weight' || key === 'price') {
+        if (key === 'qty' || key === 'weight' || key === 'weightAdjustment' || key === 'price') {
           updated.amount = lineAmount(updated)
         }
 
@@ -235,6 +241,7 @@ export default function PurchaseInvoice() {
           const weight = Number(item.weight || 0)
           const price = Number(item.price || 0)
           const amount = lineAmount(item)
+          const weightAdjustment = Number(item.weightAdjustment || 0)
 
           return {
             stockId: item.stockId ? Number(item.stockId) : null,
@@ -244,6 +251,8 @@ export default function PurchaseInvoice() {
             item_name: item.itemName,
             qty,
             weight,
+            weightAdjustment,
+            totalWeight: totalWeight({ qty, weight, weightAdjustment }),
             weight_unit: item.weight_unit || 'kg',
             price,
             cost_price: price,
@@ -544,6 +553,7 @@ export default function PurchaseInvoice() {
                               storeId: selected?.store_id ? String(selected.store_id) : row.storeId,
                               itemCode: selected?.item_code || (row.stockId ? '' : row.itemCode),
                               weight: selected?.weight || row.weight,
+                              weightAdjustment: 0,
                               weight_unit: selected?.weight_unit || row.weight_unit,
                               price:
                                 selected?.purchase_rate ||
@@ -608,6 +618,16 @@ export default function PurchaseInvoice() {
                       onChange={(e) => updateItem(index, 'weight', e.target.value)}
                       className="border rounded-md px-3 py-2 w-full"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Weight +/-</label>
+                    <input type="number" step="0.01" value={item.weightAdjustment || ''} placeholder="e.g. -50 or 50" onChange={(e) => updateItem(index, 'weightAdjustment', e.target.value)} className="border rounded-md px-3 py-2 w-full" />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Total Weight</label>
+                    <input type="number" value={totalWeight(item)} readOnly className="border rounded-md px-3 py-2 w-full bg-indigo-50 font-semibold" />
                   </div>
 
                   <div>

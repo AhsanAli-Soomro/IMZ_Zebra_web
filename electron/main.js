@@ -8,6 +8,66 @@ const os = require('os')
 const license = require('./license')
 const { autoUpdater } = require('electron-updater')
 let mainWindow = null
+let supportDatabase
+let supportBusy = false
+ipcMain.handle('support:review', async (event, { code, email, password }) => {
+  if (supportBusy || !supportDatabase || event.sender !== mainWindow?.webContents ||
+      event.senderFrame !== event.sender.mainFrame || new URL(event.senderFrame.url).hostname !== '127.0.0.1' ||
+      getNetworkConfig()?.mode !== 'server' || !app.isPackaged) throw Error('Use the installed main server app.')
+  supportBusy = true
+  let db
+  try {
+    const { compileQuery, executeRequest } = require('./support-query')
+    const endpoint = new URL('/api/support', require('./license-config').LICENSE_SERVER_URL)
+    if (endpoint.protocol !== 'https:') throw Error('HTTPS required')
+    const machine = license.getSystemInfo().machineId
+    const Database = require('better-sqlite3')
+    db = new Database(supportDatabase, { fileMustExist: true })
+    if (!password || !db.prepare("SELECT id FROM users WHERE lower(email)=lower(?) AND password=? AND lower(user_type)='admin'").get(email, password)) {
+      throw Error('Local admin login required.')
+    }
+    async function send(action, fields = {}) {
+      const response = await fetch(endpoint, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ machine, code, action, ...fields }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw Error(data.error || 'Support service unavailable.')
+      return data
+    }
+    const job = await send('claim')
+    let status = 'declined'
+    let result = 'Declined locally'
+    try {
+      if (job.machine !== machine || !/^[a-f0-9-]{36}$/.test(job.id)) throw Error()
+      const op = compileQuery(job.query)
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'warning', buttons: ['Decline', 'Approve once'], defaultId: 0, cancelId: 0,
+        message: op.read ? 'Share this record with support?' : 'Back up and modify this shared database?',
+        detail: [machine, job.query, op.read ? 'Shares ID, name, phone, address, email and status.' : 'All staff using this database will see the change. DELETE archives the record.'].join('\n\n'),
+      })
+      if (response === 1) {
+        if (!op.read) {
+          const dir = path.join(app.getPath('userData'), 'support-backups')
+          fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+          await db.backup(path.join(dir, job.id + '.sqlite'))
+        }
+        result = JSON.stringify(executeRequest(db, machine, job)).slice(0,4096)
+        status = 'completed'
+      }
+    } catch (error) {
+      status = 'failed'
+      result = error.message === 'No matching record' ? error.message : 'Check backup, schema or duplicate request.'
+    }
+    try { await send('finish', { id: job.id, status, result }) }
+    catch { return status + ' locally. Result delivery unconfirmed. Do not repeat.' }
+    return status + ' — ' + result
+  } finally {
+    db?.close()
+    supportBusy = false
+  }
+})
 let nextProcess = null
 let isStarting = false
 let updateState = {
@@ -350,6 +410,7 @@ ipcMain.handle('license:get-machine-info', async () => {
     return null
   }
 })
+ipcMain.handle('app:get-version', () => app.getVersion())
 ipcMain.handle('license:reset', async () => {
   return license.clearActivation()
 })
@@ -823,6 +884,7 @@ async function startApp() {
     }
 
     const dbPath = ensureDatabaseExists()
+    supportDatabase = dbPath
 
     if (!isDev) {
       await runMigrationScript(dbPath)

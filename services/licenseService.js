@@ -73,6 +73,7 @@ export async function ensureLicenseTable(connectionString = process.env.NEON_DAT
     await sql`ALTER TABLE system_licenses ADD COLUMN IF NOT EXISTS allow_updates BOOLEAN DEFAULT TRUE;`
     await sql`ALTER TABLE system_licenses ADD COLUMN IF NOT EXISTS gemini_api_key TEXT;`
     await sql`ALTER TABLE system_licenses ADD COLUMN IF NOT EXISTS gemini_key_name VARCHAR(255);`
+    await sql`ALTER TABLE system_licenses ADD COLUMN IF NOT EXISTS app_version VARCHAR(64);`
 
     isTableMigrated = true
     return true
@@ -111,6 +112,7 @@ export async function updateLicenseStatus(
     allow_updates,
     gemini_api_key,
     gemini_key_name,
+    app_version,
   },
   connectionString = process.env.NEON_DATABASE_URL
 ) {
@@ -164,6 +166,7 @@ export async function registerOrCheckLicense(
     address,
     users_data,
     devices_data,
+    app_version,
     ping_only,
   },
   connectionString = process.env.NEON_DATABASE_URL
@@ -175,7 +178,7 @@ export async function registerOrCheckLicense(
     const existingRows = await sql`
       SELECT id, status, expires_at, allowed_tabs, max_users, max_devices, allow_updates,
              status_message, broadcast_message, watermark_enabled, users_data, devices_data,
-             gemini_api_key, gemini_key_name
+             gemini_api_key, gemini_key_name, app_version
       FROM system_licenses
       WHERE machine_id = ${machine_id}
       LIMIT 1;
@@ -264,11 +267,12 @@ export async function registerOrCheckLicense(
       INSERT INTO system_licenses (
         machine_id, mac_address, hostname, os_info, activation_key, status,
         company_name, contact, city, address, users_data, devices_data,
+        app_version,
         first_seen_at, last_online_at
       )
       VALUES (
         ${machine_id}, ${mac_address}, ${hostname}, ${os_info}, ${activation_key}, 'pending',
-        ${company_name || null}, ${contact || null}, ${city || null}, ${address || null}, ${resolvedUsersData}, ${resolvedDevicesData},
+        ${company_name || null}, ${contact || null}, ${city || null}, ${address || null}, ${resolvedUsersData}, ${resolvedDevicesData}, ${app_version || null},
         NOW(), NOW()
       )
       ON CONFLICT (machine_id) DO UPDATE SET
@@ -281,6 +285,7 @@ export async function registerOrCheckLicense(
         address = COALESCE(EXCLUDED.address, system_licenses.address),
         users_data = ${resolvedUsersData},
         devices_data = ${resolvedDevicesData},
+        app_version = COALESCE(${app_version || null}, system_licenses.app_version),
         last_online_at = NOW()
       RETURNING *;
     `

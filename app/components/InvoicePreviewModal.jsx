@@ -482,7 +482,7 @@ export default function InvoicePreviewModal({
                                     </td>
                                     <td className="px-4 py-3 text-right">{item.qty}</td>
                                     <td className="px-4 py-3 text-right">
-                                      {money(item.weight)} {item.weight_unit || item.weightUnit || 'kg'}
+                                      {money(item.total_weight || item.totalWeight || (Number(item.qty || 0) * Number(item.weight || 0) + Number(item.weight_adjustment || 0)))} {item.weight_unit || item.weightUnit || 'kg'}
                                     </td>
                                     <td className="px-4 py-3 text-right">{money(item.price)}</td>
                                     <td className="px-4 py-3 text-right">{money(item.amount)}</td>
@@ -654,7 +654,7 @@ export default function InvoicePreviewModal({
 
                                         <td className="pt-1 text-right align-top whitespace-nowrap">
                                           {Number(item.weight || 0) > 0
-                                            ? `${money(item.weight)} ${item.weight_unit || 'kg'}`
+                                            ? `${money(item.total_weight || item.totalWeight || (Number(item.qty || 0) * Number(item.weight || 0) + Number(item.weight_adjustment || 0)))} ${item.weight_unit || 'kg'}`
                                             : '-'}
                                         </td>
 

@@ -19,6 +19,13 @@ const formatDate = (value) => {
   return d.toLocaleDateString()
 }
 
+function normalizeSearchText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export default function History() {
   const [activeTab, setActiveTab] = useState('sales')
 
@@ -334,17 +341,26 @@ export default function History() {
       }),
     }))
 
-    const q = search.trim().toLowerCase()
+    const q = normalizeSearchText(search)
+    const searchTerms = q.split(' ').filter(Boolean)
     const filtered = q
       ? rows.filter((group) => {
-          const inName = String(group.group_name || '').toLowerCase().includes(q)
-          const inInvoice = group.invoices.some((inv) =>
-            String(inv.invoice_no || inv.purchase_no || '').toLowerCase().includes(q)
-          )
-          const inBroker = group.invoices.some((inv) =>
-            String(inv.broker_name || '').toLowerCase().includes(q)
-          )
-          return inName || inInvoice || inBroker
+          const searchableText = normalizeSearchText([
+            group.group_name,
+            ...group.invoices.flatMap((inv) => [
+              inv.invoice_no,
+              inv.purchase_no,
+              inv.customer_name,
+              inv.supplier_name,
+              inv.broker_name,
+              inv.notes,
+              inv.payment_status,
+            ]),
+          ].join(' '))
+
+          // Match each typed word independently, so "srid s" also finds
+          // names/details with different spacing or additional words.
+          return searchTerms.every((term) => searchableText.includes(term))
         })
       : rows
 
